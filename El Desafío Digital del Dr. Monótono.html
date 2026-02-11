@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Desafío del Dr. Monótono</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e67e22;
+            --blue-team: #3498db;
+            --red-team: #e74c3c;
+            --bg: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            text-align: center;
+        }
+
+        /* Header */
+        header {
+            background: var(--primary);
+            color: white;
+            width: 100%;
+            padding: 1rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 { margin: 0; font-size: 2rem; }
+        .subtitle { font-size: 1rem; opacity: 0.9; }
+
+        /* Scoreboard */
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin: 20px 0;
+            width: 80%;
+        }
+
+        .score-box {
+            background: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+            flex: 1;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .team-blue { border-top: 5px solid var(--blue-team); color: var(--blue-team); }
+        .team-red { border-top: 5px solid var(--red-team); color: var(--red-team); }
+
+        /* Game Area */
+        #game-area {
+            background: white;
+            width: 80%;
+            max-width: 800px;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: none; /* Hidden until start */
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .turn-indicator {
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            padding: 5px 15px;
+            border-radius: 50px;
+            color: white;
+            display: inline-block;
+        }
+
+        .word-display {
+            font-size: 4rem;
+            font-weight: 800;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+
+        .instruction {
+            font-size: 1.8rem;
+            margin-bottom: 30px;
+            font-style: italic;
+            color: #7f8c8d;
+        }
+
+        /* Buttons */
+        .btn {
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            margin: 10px;
+            font-weight: bold;
+        }
+        .btn:active { transform: scale(0.95); }
+        
+        .btn-start { background: var(--accent); color: white; font-size: 1.5rem; margin-top: 100px;}
+        .btn-reveal { background: var(--primary); color: white; }
+        .btn-correct { background: #27ae60; color: white; }
+        .btn-wrong { background: #c0392b; color: white; }
+
+        /* Answer Section */
+        #answer-section {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f1f8e9;
+            border-radius: 10px;
+            width: 100%;
+            display: none;
+        }
+        .answer-text {
+            font-size: 2rem;
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        /* Controls */
+        #controls { margin-top: 20px; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>El Desafío del Dr. Monótono</h1>
+        <div class="subtitle">Sinónimos y Antónimos - 5to Grado</div>
+    </header>
+
+    <button id="start-btn" class="btn btn-start" onclick="startGame()">▶ INICIAR JUEGO</button>
+
+    <div id="scoreboard" class="scoreboard" style="display:none;">
+        <div class="score-box team-blue">
+            EQUIPO ESPEJO<br>
+            <span id="score-blue">0</span> pts
+        </div>
+        <div class="score-box team-red">
+            EQUIPO REVERSO<br>
+            <span id="score-red">0</span> pts
+        </div>
+    </div>
+
+    <div id="game-area">
+        <div id="turn-badge" class="turn-indicator">Turno del Equipo...</div>
+        
+        <div class="word-display" id="current-word">PALABRA</div>
+        <div class="instruction" id="current-instruction">Busca el...</div>
+
+        <div id="controls">
+            <button id="btn-reveal" class="btn btn-reveal" onclick="revealAnswer()">👁️ Ver Respuesta</button>
+            
+            <div id="validation-btns" style="display:none;">
+                <p>¿Acertaron?</p>
+                <button class="btn btn-correct" onclick="handleResult(true)">✅ Correcto</button>
+                <button class="btn btn-wrong" onclick="handleResult(false)">❌ Incorrecto</button>
+            </div>
+        </div>
+
+        <div id="answer-section">
+            <p>Respuesta esperada:</p>
+            <div class="answer-text" id="expected-answer">...</div>
+            <p style="font-size: 0.9rem; color: #7f8c8d;">(Acepta otras respuestas válidas a tu criterio)</p>
+        </div>
+    </div>
+
+<script>
+    // --- BASE DE DATOS DE PALABRAS (Nivel 5to Grado - Costa Rica) ---
+    const database = [
+        { word: "VELOZ", syn: "Rápido / Ligero", ant: "Lento / Despacio" },
+        { word: "AMPLIO", syn: "Grande / Extenso", ant: "Estrecho / Reducido" },
+        { word: "OSCURO", syn: "Sombrío / Tenebroso", ant: "Claro / Iluminado" },
+        { word: "UNIR", syn: "Juntar / Conectar", ant: "Separar / Dividir" },
+        { word: "VALIENTE", syn: "Atrevido / Audaz", ant: "Cobarde / Miedoso" },
+        { word: "INICIO", syn: "Comienzo / Principio", ant: "Fin / Final" },
+        { word: "TRIUNFO", syn: "Victoria / Éxito", ant: "Derrota / Fracaso" },
+        { word: "OCULTAR", syn: "Esconder / Tapar", ant: "Mostrar / Revelar" },
+        { word: "BARATO", syn: "Económico", ant: "Caro / Costoso" },
+        { word: "ANTIGUO", syn: "Viejo / Remoto", ant: "Moderno / Nuevo" },
+        { word: "SIMPLE", syn: "Sencillo / Fácil", ant: "Complejo / Difícil" },
+        { word: "AMOR", syn: "Cariño / Afecto", ant: "Odio / Rencor" }
+    ];
+
+    // --- ESTADO DEL JUEGO ---
+    let state = {
+        scores: { blue: 0, red: 0 },
+        currentTurn: 'blue', // 'blue' or 'red'
+        currentIndex: 0,
+        mode: 'syn', // 'syn' (sinónimo) or 'ant' (antónimo)
+        shuffledDB: []
+    };
+
+    // --- LÓGICA ---
+
+    function shuffle(array) {
+        return array.sort(() => Math.random() - 0.5);
+    }
+
+    function startGame() {
+        state.shuffledDB = shuffle([...database]); // Copia y mezcla
+        state.scores = { blue: 0, red: 0 };
+        state.currentIndex = 0;
+        state.currentTurn = 'blue'; 
+        
+        document.getElementById('start-btn').style.display = 'none';
+        document.getElementById('scoreboard').style.display = 'flex';
+        document.getElementById('game-area').style.display = 'flex';
+        
+        loadRound();
+    }
+
+    function loadRound() {
+        if (state.currentIndex >= state.shuffledDB.length) {
+            endGame();
+            return;
+        }
+
+        const item = state.shuffledDB[state.currentIndex];
+        
+        // Decidir al azar si pedimos sinónimo o antónimo
+        state.mode = Math.random() > 0.5 ? 'syn' : 'ant';
+
+        // Actualizar UI
+        const badge = document.getElementById('turn-badge');
+        const instruction = document.getElementById('current-instruction');
+        const wordDisplay = document.getElementById('current-word');
+        const bg = document.body;
+
+        if (state.currentTurn === 'blue') {
+            badge.textContent = "TURNO: EQUIPO ESPEJO (AZUL)";
+            badge.style.background = "var(--blue-team)";
+            // El Equipo espejo siempre busca SINÓNIMOS en la narrativa original, 
+            // pero para darle variedad, podemos mantener el modo aleatorio o forzarlo.
+            // Para mantener la narrativa: Espejo = Sinónimo, Reverso = Antónimo.
+            state.mode = 'syn'; 
+        } else {
+            badge.textContent = "TURNO: EQUIPO REVERSO (ROJO)";
+            badge.style.background = "var(--red-team)";
+            state.mode = 'ant';
+        }
+
+        wordDisplay.textContent = item.word;
+        
+        if (state.mode === 'syn') {
+            instruction.textContent = `¡Digan un SINÓNIMO!`;
+            instruction.style.color = "var(--blue-team)";
+        } else {
+            instruction.textContent = `¡Digan un ANTÓNIMO!`;
+            instruction.style.color = "var(--red-team)";
+        }
+
+        // Resetear controles
+        document.getElementById('answer-section').style.display = 'none';
+        document.getElementById('btn-reveal').style.display = 'inline-block';
+        document.getElementById('validation-btns').style.display = 'none';
+    }
+
+    function revealAnswer() {
+        const item = state.shuffledDB[state.currentIndex];
+        const answerText = document.getElementById('expected-answer');
+        
+        if (state.mode === 'syn') {
+            answerText.textContent = item.syn;
+        } else {
+            answerText.textContent = item.ant;
+        }
+
+        document.getElementById('answer-section').style.display = 'block';
+        document.getElementById('btn-reveal').style.display = 'none';
+        document.getElementById('validation-btns').style.display = 'block';
+    }
+
+    function handleResult(isCorrect) {
+        if (isCorrect) {
+            if (state.currentTurn === 'blue') state.scores.blue += 10;
+            else state.scores.red += 10;
+            alert("¡Punto ganado! 🎉");
+        } else {
+            alert("Lástima, no suman puntos esta vez. 🐢");
+        }
+
+        updateScoreboard();
+        
+        // Cambio de turno
+        state.currentTurn = state.currentTurn === 'blue' ? 'red' : 'blue';
+        state.currentIndex++;
+        
+        loadRound();
+    }
+
+    function updateScoreboard() {
+        document.getElementById('score-blue').textContent = state.scores.blue;
+        document.getElementById('score-red').textContent = state.scores.red;
+    }
+
+    function endGame() {
+        document.getElementById('game-area').innerHTML = `
+            <h2>¡Juego Terminado!</h2>
+            <p style="font-size:1.5rem">Puntaje Final:</p>
+            <p style="color:var(--blue-team)">Espejo: ${state.scores.blue}</p>
+            <p style="color:var(--red-team)">Reverso: ${state.scores.red}</p>
+            <br>
+            <button class="btn btn-start" onclick="location.reload()">Jugar de Nuevo</button>
+        `;
+    }
+
+</script>
+
+</body>
+</html>

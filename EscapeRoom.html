@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROTOCOLO DE ESCAPE: HACK O MUERTE</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --alfa-color: #00ff41; /* Verde Hacker */
+            --beta-color: #00f0ff; /* Azul Cyber */
+            --gamma-color: #ff00ff; /* Magenta Neón */
+            --delta-color: #fffc00; /* Amarillo Peligro */
+            --err-color: #ff0000;
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        
+        body {
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: var(--font-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- PANTALLA DE INICIO / OVERLAY --- */
+        #start-overlay, #game-over-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .glitch-text {
+            font-size: 4rem;
+            font-weight: bold;
+            text-shadow: 2px 2px var(--err-color), -2px -2px var(--beta-color);
+            animation: glitch 1s infinite alternate;
+        }
+
+        .btn-start {
+            margin-top: 2rem;
+            padding: 1rem 3rem;
+            font-size: 1.5rem;
+            background: transparent;
+            border: 2px solid var(--alfa-color);
+            color: var(--alfa-color);
+            font-family: var(--font-main);
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+        .btn-start:hover { background: var(--alfa-color); color: #000; box-shadow: 0 0 20px var(--alfa-color); }
+
+        /* --- GRID PRINCIPAL --- */
+        #game-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            height: 100%;
+            width: 100%;
+            border: 5px solid #111;
+        }
+
+        .quadrant {
+            position: relative;
+            padding: 20px;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: background 0.2s;
+        }
+
+        /* Bordes de neón por equipo */
+        #team-alfa { border-color: var(--alfa-color); color: var(--alfa-color); }
+        #team-beta { border-color: var(--beta-color); color: var(--beta-color); }
+        #team-gamma { border-color: var(--gamma-color); color: var(--gamma-color); }
+        #team-delta { border-color: var(--delta-color); color: var(--delta-color); }
+
+        .team-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.5rem;
+            border-bottom: 2px solid currentColor;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .progress-container {
+            height: 20px;
+            background: #222;
+            width: 100%;
+            margin-top: 5px;
+            position: relative;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: currentColor;
+            transition: width 0.5s ease-out;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .equation-display {
+            font-size: 3rem;
+            text-align: center;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 0 0 10px currentColor;
+        }
+
+        .terminal-input {
+            width: 100%;
+            background: #000;
+            border: 2px solid currentColor;
+            color: #fff;
+            padding: 15px;
+            font-size: 1.5rem;
+            font-family: var(--font-main);
+            outline: none;
+            text-align: center;
+        }
+        .terminal-input:focus { box-shadow: inset 0 0 15px currentColor; }
+
+        .feedback-msg {
+            height: 1.5rem;
+            margin-top: 10px;
+            font-size: 1rem;
+            color: var(--err-color);
+            text-align: center;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        /* --- EFECTOS VISUALES --- */
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(0deg, rgba(0,0,0,0.1), rgba(0,0,0,0.1) 1px, transparent 1px, transparent 2px);
+            pointer-events: none;
+            z-index: 900;
+        }
+
+        .eliminated {
+            background-color: #000;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="black"/><rect width="1" height="1" fill="white"/></svg>'); /* Ruido estático simulado */
+            pointer-events: none;
+            filter: grayscale(100%) contrast(200%);
+            position: relative;
+        }
+        .eliminated::after {
+            content: "SEÑAL PERDIDA // ELIMINADO";
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            background: #000;
+            color: var(--err-color);
+            border: 2px solid var(--err-color);
+            padding: 20px;
+            z-index: 10;
+            white-space: nowrap;
+        }
+
+        .winner-anim { animation: pulseWin 1s infinite; }
+
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+        @keyframes pulseWin {
+            0% { background-color: rgba(255,255,255,0.1); }
+            50% { background-color: rgba(255,255,255,0); }
+            100% { background-color: rgba(255,255,255,0.1); }
+        }
+
+        /* --- CONTROLES PRESENTADOR --- */
+        #admin-panel {
+            position: fixed;
+            bottom: 0; left: 0; width: 100%;
+            background: #111;
+            padding: 5px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            z-index: 950;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        #admin-panel:hover { opacity: 1; }
+        .admin-btn {
+            background: #333; color: #fff; border: 1px solid #555;
+            padding: 5px 15px; cursor: pointer; font-family: var(--font-main);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="scanlines"></div>
+
+    <div id="start-overlay">
+        <h1 class="glitch-text">PROTOCOLO DE ESCAPE</h1>
+        <h2 style="color: #ccc; margin-top: 10px;">HACK O MUERTE</h2>
+        <p style="margin-top: 20px; max-width: 600px;">
+            4 EQUIPOS. 10 FASES DE SEGURIDAD. SOLO UNO SOBREVIVE.<br>
+            RESUELVE LAS ECUACIONES PARA DESBLOQUEAR EL FIREWALL.
+        </p>
+        <button class="btn-start" onclick="initGame()">[ INICIAR SISTEMA ]</button>
+    </div>
+
+    <div id="game-over-overlay" style="display: none;">
+        <h1 class="glitch-text" id="winner-display" style="color:var(--alfa-color)">EQUIPO ALFA ESCAPA</h1>
+        <button class="btn-start" onclick="resetGame()">[ REINICIAR SIMULACIÓN ]</button>
+    </div>
+
+    <div id="game-grid">
+        <div id="team-alfa" class="quadrant">
+            <div class="team-header">
+                <span>EQUIPO ALFA</span>
+                <span>NIVEL: <span id="lvl-alfa">1</span>/10</span>
+            </div>
+            <div class="progress-container"><div id="bar-alfa" class="progress-bar" style="width: 0%"></div></div>
+            <div class="equation-display" id="eq-alfa">CARGANDO...</div>
+            <div class="feedback-msg" id="msg-alfa">ERROR DE SINTAXIS</div>
+            <input type="text" class="terminal-input" id="in-alfa" placeholder="> Insertar x..." autocomplete="off" onkeydown="handleInput(event, 'alfa')">
+        </div>
+
+        <div id="team-beta" class="quadrant">
+            <div class="team-header">
+                <span>EQUIPO BETA</span>
+                <span>NIVEL: <span id="lvl-beta">1</span>/10</span>
+            </div>
+            <div class="progress-container"><div id="bar-beta" class="progress-bar" style="width: 0%"></div></div>
+            <div class="equation-display" id="eq-beta">CARGANDO...</div>
+            <div class="feedback-msg" id="msg-beta">ERROR DE SINTAXIS</div>
+            <input type="text" class="terminal-input" id="in-beta" placeholder="> Insertar x..." autocomplete="off" onkeydown="handleInput(event, 'beta')">
+        </div>
+
+        <div id="team-gamma" class="quadrant">
+            <div class="team-header">
+                <span>EQUIPO GAMMA</span>
+                <span>NIVEL: <span id="lvl-gamma">1</span>/10</span>
+            </div>
+            <div class="progress-container"><div id="bar-gamma" class="progress-bar" style="width: 0%"></div></div>
+            <div class="equation-display" id="eq-gamma">CARGANDO...</div>
+            <div class="feedback-msg" id="msg-gamma">ERROR DE SINTAXIS</div>
+            <input type="text" class="terminal-input" id="in-gamma" placeholder="> Insertar x..." autocomplete="off" onkeydown="handleInput(event, 'gamma')">
+        </div>
+
+        <div id="team-delta" class="quadrant">
+            <div class="team-header">
+                <span>EQUIPO DELTA</span>
+                <span>NIVEL: <span id="lvl-delta">1</span>/10</span>
+            </div>
+            <div class="progress-container"><div id="bar-delta" class="progress-bar" style="width: 0%"></div></div>
+            <div class="equation-display" id="eq-delta">CARGANDO...</div>
+            <div class="feedback-msg" id="msg-delta">ERROR DE SINTAXIS</div>
+            <input type="text" class="terminal-input" id="in-delta" placeholder="> Insertar x..." autocomplete="off" onkeydown="handleInput(event, 'delta')">
+        </div>
+    </div>
+
+    <div id="admin-panel">
+        <button class="admin-btn" onclick="resetGame()">RESET GLOBAL</button>
+        <button class="admin-btn" onclick="toggleMute()">MUTE AUDIO</button>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS DE ECUACIONES (40 ítems) ---
+        // Niveles 1-3: Básicos (x + a = b)
+        // Niveles 4-7: Coeficientes (ax + b = c)
+        // Niveles 8-10: Paréntesis y variables dobles (a(x+b) = c)
+        const equationBank = [
+            // Nivel 1
+            { q: "x + 5 = 12", a: 7, hint: "Resta 5 a ambos lados" },
+            { q: "x - 4 = 10", a: 14, hint: "Suma 4 a ambos lados" },
+            { q: "x + 3 = 1", a: -2, hint: "El resultado será negativo" },
+            { q: "8 + x = 20", a: 12, hint: "Mueve el 8 restando" },
+            // Nivel 2
+            { q: "2x = 16", a: 8, hint: "Divide por 2" },
+            { q: "3x = -15", a: -5, hint: "Positivo entre negativo da negativo" },
+            { q: "-x = 9", a: -9, hint: "Cambia el signo" },
+            { q: "x/2 = 5", a: 10, hint: "Multiplica por 2" },
+            // Nivel 3
+            { q: "2x + 1 = 11", a: 5, hint: "Primero resta 1, luego divide" },
+            { q: "3x - 2 = 10", a: 4, hint: "Suma 2, luego divide" },
+            { q: "5x + 5 = 25", a: 4, hint: "Resta 5, divide por 5" },
+            { q: "4x - 8 = 0", a: 2, hint: "Pasa el 8 sumando" },
+            // Nivel 4
+            { q: "-2x + 4 = 10", a: -3, hint: "Cuidado con el signo negativo al dividir" },
+            { q: "10 - x = 4", a: 6, hint: "Ordena: -x = 4 - 10" },
+            { q: "6x + 2 = 20", a: 3, hint: "Operaciones inversas en orden" },
+            { q: "7x - 3 = 18", a: 3, hint: "Suma 3, divide por 7" },
+            // Nivel 5
+            { q: "3x + 10 = 4x", a: 10, hint: "Agrupa las x en un lado" },
+            { q: "5x = 2x + 12", a: 4, hint: "Pasa 2x restando al otro lado" },
+            { q: "8x - 4 = 4x + 12", a: 4, hint: "Agrupa x a la izquierda, números a la derecha" },
+            { q: "2x + 1 = x + 5", a: 4, hint: "Reduce términos semejantes" },
+            // Nivel 6
+            { q: "2(x + 1) = 12", a: 5, hint: "Multiplica el paréntesis: 2x + 2" },
+            { q: "3(x - 2) = 9", a: 5, hint: "Distributiva: 3x - 6 = 9" },
+            { q: "5(x + 2) = 20", a: 2, hint: "Primero elimina el paréntesis" },
+            { q: "4(x - 1) = 8", a: 3, hint: "4x - 4 = 8" },
+            // Nivel 7
+            { q: "2(x + 3) = 10", a: 2, hint: "Distributiva simple" },
+            { q: "-2(x + 1) = -8", a: 3, hint: "Ojo: menos por más es menos" },
+            { q: "3(2x - 1) = 15", a: 3, hint: "6x - 3 = 15" },
+            { q: "10 = 2(x + 2)", a: 3, hint: "Espejo: 2x + 4 = 10" },
+            // Nivel 8
+            { q: "2(x + 1) = x + 5", a: 3, hint: "Expande y luego agrupa x" },
+            { q: "3(x - 1) = 2x + 4", a: 7, hint: "3x - 3 = 2x + 4" },
+            { q: "5(x - 2) = 3x - 4", a: 3, hint: "5x - 10 = 3x - 4" },
+            { q: "2(3x - 1) = 10", a: 2, hint: "6x - 2 = 10" },
+            // Nivel 9 (Alta Tensión)
+            { q: "2x + 3(x - 1) = 17", a: 4, hint: "Suma las x después de expandir" },
+            { q: "5x - 2(x + 1) = 7", a: 3, hint: "Cuidado con el signo menos delante del paréntesis" },
+            { q: "x + 2(x - 2) = 5", a: 3, hint: "x + 2x - 4 = 5" },
+            { q: "4(x + 1) = 2(x + 6)", a: 4, hint: "Expandir ambos lados" },
+            // Nivel 10 (Muerte Súbita)
+            { q: "3(x + 2) + x = 22", a: 4, hint: "Combina todo lo aprendido" },
+            { q: "2(x - 3) = 10 - 2x", a: 4, hint: "Mueve -2x sumando a la izquierda" },
+            { q: "5(2 - x) + 3x = -2", a: 6, hint: "10 - 5x + 3x = -2" },
+            { q: "7x - (2x + 5) = 20", a: 5, hint: "El menos cambia los signos del paréntesis" }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const teams = ['alfa', 'beta', 'gamma', 'delta'];
+        let gameState = {
+            alfa: { score: 0, currentEq: null },
+            beta: { score: 0, currentEq: null },
+            gamma: { score: 0, currentEq: null },
+            delta: { score: 0, currentEq: null },
+            active: false
+        };
+
+        // --- MOTOR DE AUDIO (Web Audio API) ---
+        let audioCtx;
+        let bgOscillators = [];
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                createDrone();
+            } else if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function createDrone() {
+            // Sonido ambiente de tensión (Drone bajo)
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(50, audioCtx.currentTime); // 50Hz grave
+            
+            // Filtro para hacerlo más oscuro
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.value = 200;
+
+            osc.connect(filter);
+            filter.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            // Modulación de volumen (latido)
+            const now = audioCtx.currentTime;
+            gainNode.gain.setValueAtTime(0.05, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 1);
+            
+            osc.start();
+            bgOscillators.push({osc, gainNode});
+            
+            // LFO para tensión
+            setInterval(() => {
+                if(gameState.active && !isMuted){
+                    const t = audioCtx.currentTime;
+                    gainNode.gain.cancelScheduledValues(t);
+                    gainNode.gain.setValueAtTime(0.05, t);
+                    gainNode.gain.linearRampToValueAtTime(0.02, t + 2);
+                }
+            }, 2000);
+        }
+
+        function playSound(type) {
+            if (isMuted || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now); // A5
+                osc.frequency.exponentialRampToValueAtTime(1760, now + 0.1); // Subida rápida
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.3); // Bajada grave
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'win') {
+                osc.type = 'square';
+                // Arpegio simple
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(554, now + 0.1);
+                osc.frequency.setValueAtTime(659, now + 0.2);
+                gain.gain.value = 0.2;
+                osc.start(now);
+                osc.stop(now + 1);
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            if(audioCtx) audioCtx.suspend();
+            if(!isMuted && audioCtx) audioCtx.resume();
+        }
+
+        // --- LÓGICA DEL JUEGO ---
+
+        function initGame() {
+            document.getElementById('start-overlay').style.display = 'none';
+            initAudio();
+            gameState.active = true;
+            resetScores();
+        }
+
+        function resetScores() {
+            teams.forEach(team => {
+                gameState[team].score = 0;
+                document.getElementById(`bar-${team}`).style.width = '0%';
+                document.getElementById(`lvl-${team}`).innerText = '1';
+                document.getElementById(`in-${team}`).value = '';
+                document.getElementById(`in-${team}`).disabled = false;
+                document.getElementById(`team-${team}`).classList.remove('eliminated', 'winner-anim');
+                document.getElementById(`msg-${team}`).style.opacity = '0';
+                generateEquation(team);
+            });
+            document.getElementById('game-over-overlay').style.display = 'none';
+            gameState.active = true;
+        }
+
+        function resetGame() {
+            resetScores();
+            document.getElementById('start-overlay').style.display = 'flex';
+        }
+
+        function generateEquation(team) {
+            const currentScore = gameState[team].score;
+            if (currentScore >= 10) return; // Ya ganó
+
+            // Determinar rango de dificultad basado en el puntaje
+            // Score 0-2 -> Bank Index 0-11
+            // Score 3-6 -> Bank Index 12-27
+            // Score 7-9 -> Bank Index 28-39
+            
+            let minIndex = 0;
+            let maxIndex = 11;
+
+            if (currentScore >= 3) { minIndex = 12; maxIndex = 23; }
+            if (currentScore >= 6) { minIndex = 24; maxIndex = 39; }
+
+            // Selección aleatoria dentro del rango
+            const randIndex = Math.floor(Math.random() * (maxIndex - minIndex + 1)) + minIndex;
+            const eqObj = equationBank[randIndex];
+
+            gameState[team].currentEq = eqObj;
+            document.getElementById(`eq-${team}`).innerText = eqObj.q;
+        }
+
+        function handleInput(event, team) {
+            if (event.key === 'Enter' && gameState.active) {
+                const inputVal = event.target.value.trim();
+                // Validar que sea número
+                if (inputVal === '' || isNaN(inputVal)) return;
+
+                const answer = parseInt(inputVal);
+                const correct = gameState[team].currentEq.a;
+
+                if (answer === correct) {
+                    handleSuccess(team);
+                } else {
+                    handleError(team);
+                }
+                
+                // Limpiar input
+                event.target.value = '';
+            }
+        }
+
+        function handleSuccess(team) {
+            playSound('success');
+            gameState[team].score++;
+            
+            // Actualizar UI
+            const percent = gameState[team].score * 10;
+            document.getElementById(`bar-${team}`).style.width = `${percent}%`;
+            document.getElementById(`lvl-${team}`).innerText = gameState[team].score + 1;
+            document.getElementById(`msg-${team}`).style.opacity = '0'; // Ocultar error previo
+
+            // Chequear Victoria
+            if (gameState[team].score >= 10) {
+                triggerWin(team);
+            } else {
+                generateEquation(team);
+            }
+        }
+
+        function handleError(team) {
+            playSound('error');
+            const msgEl = document.getElementById(`msg-${team}`);
+            msgEl.innerText = `ERROR: ${gameState[team].currentEq.hint}`;
+            msgEl.style.opacity = '1';
+            
+            // Parpadeo rojo en el borde
+            const quadrant = document.getElementById(`team-${team}`);
+            quadrant.style.boxShadow = `inset 0 0 50px var(--err-color)`;
+            setTimeout(() => {
+                quadrant.style.boxShadow = 'none';
+            }, 300);
+        }
+
+        function triggerWin(winnerTeam) {
+            gameState.active = false;
+            playSound('win');
+            
+            teams.forEach(t => {
+                if (t === winnerTeam) {
+                    document.getElementById(`team-${t}`).classList.add('winner-anim');
+                    document.getElementById(`eq-${t}`).innerText = "ACCESO CONCEDIDO";
+                    document.getElementById(`in-${t}`).disabled = true;
+                } else {
+                    document.getElementById(`team-${t}`).classList.add('eliminated');
+                    document.getElementById(`in-${t}`).disabled = true;
+                }
+            });
+
+            // Mostrar overlay final tras breve retraso
+            setTimeout(() => {
+                const overlay = document.getElementById('game-over-overlay');
+                const winText = document.getElementById('winner-display');
+                winText.innerText = `EQUIPO ${winnerTeam.toUpperCase()} ESCAPA`;
+                
+                // Asignar color ganador
+                if(winnerTeam === 'alfa') winText.style.color = 'var(--alfa-color)';
+                if(winnerTeam === 'beta') winText.style.color = 'var(--beta-color)';
+                if(winnerTeam === 'gamma') winText.style.color = 'var(--gamma-color)';
+                if(winnerTeam === 'delta') winText.style.color = 'var(--delta-color)';
+                
+                overlay.style.display = 'flex';
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
